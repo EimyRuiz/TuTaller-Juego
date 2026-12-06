@@ -1,0 +1,7 @@
+# dependencias y archivos generados (no se suben al repositorio)
+node_modules/
+dist/
+.vite/
+*.log
+.DS_Store
+Thumbs.db
