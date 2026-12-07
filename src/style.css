@@ -922,3 +922,23 @@ body.pausado #app *, body.pausado #app *::before, body.pausado #app *::after { a
 @media (prefers-reduced-motion: reduce) {
   .capa-caja { animation: none; }
 }
+
+/* ---------- HUD sin amontonarse ----------
+   Los pasos usaban "white-space: nowrap" y no se podían encoger: cuando la ventana es más angosta
+   (o Windows tiene el zoom al 125 %), se salían de su columna y quedaban ENCIMA del logo y de las vidas.
+   Ahora la lista recorta lo que no cabe (nunca se monta sobre lo demás) y cada paso se puede encoger. */
+.hud-pasos { overflow: hidden; }
+.hud-pasos li { min-width: 0; flex: 0 1 auto; }
+.hud-pasos li span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.hud-pasos b, .hud-pasos .actual { flex: none; }       /* el número y el paso actual no se encogen */
+.hud-der { flex: none; }
+
+/* pantallas medianas: solo se lee el nombre del paso actual; los demás muestran el número */
+@media (max-width: 1700px) {
+  .hud-pasos li:not(.actual) span { display: none; }
+  .hud-marca em { display: none; }
+}
+/* más angostas: el botón Instrucciones queda solo con el ícono "i" */
+@media (max-width: 1300px) {
+  #btn-instr span:not(.ico-i) { display: none; }
+}
