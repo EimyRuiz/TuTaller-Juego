@@ -11,8 +11,8 @@
 //  Los puntos de cada paso solo se ganan acertando a la primera; los errores se explican siempre.
 // ============================================================
 import { CASOS, INDICADORES, MODULOS } from './casos.js';
-import { PUNTOS, VIDAS, RANGOS, PASOS, URL_PAGINA, TIEMPOS_RETO } from './config.js';
-import { $, $$, kw, sinKw, barajar, almacen, num } from './util.js';
+import { PUNTOS, VIDAS, RANGOS, PASOS, URL_PAGINA, TIEMPOS_RETO, ES_TACTIL } from './config.js';
+import { $, $$, kw, sinKw, barajar, almacen, num, esToque, esAngosto } from './util.js';
 import { esperar, cadaCuadro, limpiar, pausar, estaPausado, ahora } from './motor.js';
 import { sonar, sonidoActivo, alternarSonido } from './audio.js';
 import { introHTML, DURACION_INTRO } from './intro.js';
@@ -22,6 +22,13 @@ import { arrastrable } from './arrastre.js';
 import { relojSVG, controlReloj, sonda } from './medicion.js';
 
 const app = $('#app');
+
+// textos que cambian según el equipo: T('texto con ratón y teclado', 'texto para el dedo')
+// (en computador se ve exactamente el mismo texto de antes)
+const T = (pc, tactil) => (ES_TACTIL ? tactil : pc);
+
+// ícono de pausa (dos barras) para el botón que solo se ve en celular y tablet
+const ICONO_PAUSA = '<svg viewBox="0 0 48 48" fill="currentColor" aria-hidden="true"><rect x="13" y="10" width="8" height="28" rx="2"/><rect x="27" y="10" width="8" height="28" rx="2"/></svg>';
 
 // capa para ventanas encima del juego (pausa, pistas, instrucciones y detalle del código)
 const capa = document.createElement('div');
@@ -109,11 +116,13 @@ function hudHTML(paso) {
     <div class="hud-der">
       <div class="hud-vidas" id="vidas" aria-label="Vidas: ${E.vidas}">${corazones()}</div>
       <div class="hud-puntos"><small>Puntos</small><b id="puntos">${num(E.puntos)}</b></div>
-      <button class="btn-mini" id="btn-instr" type="button" ${E.instr ? '' : 'disabled'} title="Volver a leer las instrucciones (el tiempo se detiene)">
+      <button class="btn-mini" id="btn-instr" type="button" ${E.instr ? '' : 'disabled'} title="Volver a leer las instrucciones (el tiempo se detiene)" aria-label="Instrucciones">
         <span class="ico-i" aria-hidden="true">i</span><span>Instrucciones</span></button>
-      <button class="btn-mini" id="btn-pista" type="button" ${E.conPista && (quedan > 0 || E.pistasVistas > 0) ? '' : 'disabled'} title="Ver una pista (cuesta ${PUNTOS.pista} puntos)">
-        ${icono.pista}<span>Pista (${quedan})</span><small>−${PUNTOS.pista}</small></button>
-      <button class="btn-mini solo-icono" id="btn-sonido" type="button" aria-pressed="${sonidoActivo()}" title="Sonido">${sonidoActivo() ? icono.sonidoSi : icono.sonidoNo}</button>
+      <button class="btn-mini" id="btn-pista" type="button" ${E.conPista && (quedan > 0 || E.pistasVistas > 0) ? '' : 'disabled'} title="Ver una pista (cuesta ${PUNTOS.pista} puntos)" aria-label="Pista, quedan ${quedan}">
+        ${icono.pista}<span>Pista (${quedan})</span><small>−${PUNTOS.pista}</small><b class="pista-n" aria-hidden="true">${quedan}</b></button>
+      <!-- pausa con el dedo (en computador se pausa con Esc: este botón no se ve) -->
+      <button class="btn-mini solo-icono btn-pausa" id="btn-pausa" type="button" title="Pausa" aria-label="Pausa">${ICONO_PAUSA}</button>
+      <button class="btn-mini solo-icono" id="btn-sonido" type="button" aria-pressed="${sonidoActivo()}" title="Sonido" aria-label="Sonido">${sonidoActivo() ? icono.sonidoSi : icono.sonidoNo}</button>
     </div>
     ${barraCodigo}
   </header>`;
@@ -123,6 +132,7 @@ function conectarHud() {
   $('#btn-pista', app).addEventListener('click', abrirPista);
   $('#btn-instr', app).addEventListener('click', abrirInstrucciones);
   $('#btn-sonido', app).addEventListener('click', (e) => cambiarSonido(e.currentTarget));
+  $('#btn-pausa', app).addEventListener('click', () => { if (capa.hidden && E.pantalla !== 'intro') abrirPausa(); });
   const bc = $('#btn-codigo', app);
   if (bc) bc.addEventListener('click', abrirCodigo);
 }
@@ -175,7 +185,7 @@ function perderVida() {
 // (si trae botón, el paso terminó: se quita el aviso del bonus)
 function avisar(tipo, html, textoBoton, accion) {
   const a = $('#aviso', app);
-  a.className = 'aviso ' + tipo;
+  a.className = 'aviso ' + tipo + (textoBoton ? ' con-boton' : '');
   a.innerHTML = `<div class="aviso-caja entra"><div class="aviso-texto">${html}</div>${textoBoton ? `<button class="btn" type="button" data-principal id="seguir">${textoBoton} <kbd>Enter</kbd></button>` : ''}</div>`;
   if (textoBoton) {
     $('#seguir', a).addEventListener('click', () => { sonar.clic(); accion(); });
@@ -184,6 +194,10 @@ function avisar(tipo, html, textoBoton, accion) {
     E.instr = null;
     const bi = $('#btn-instr', app);
     if (bi) bi.disabled = true;
+    a.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  } else if (esAngosto() && tipo !== 'info') {
+    // en celular y tablet el mensaje puede quedar abajo, fuera de la pantalla: se lleva a la vista
+    // (los avisos "info" son solo recordatorios: no se mueve la pantalla)
     a.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }
 }
@@ -242,7 +256,7 @@ function abrirPausa() {
   abrirCapa(`
     <p class="kicker">Juego en pausa</p>
     <h2>Pausa</h2>
-    <p>El tiempo está detenido. Cierra esta ventana con <kbd>Enter</kbd>, <kbd>Esc</kbd> o un clic afuera.</p>
+    <p>${T('El tiempo está detenido. Cierra esta ventana con <kbd>Enter</kbd>, <kbd>Esc</kbd> o un clic afuera.', 'El tiempo está detenido. Toca <b>Continuar</b> o fuera de esta ventana para seguir.')}</p>
     <div class="capa-botones">
       <button class="btn btn-grande btn-entendido" type="button" data-capa-principal data-cerrar>Continuar <kbd>Enter</kbd></button>
       <button class="btn btn-sec" type="button" id="c-menu">Salir al menú</button>
@@ -292,6 +306,8 @@ function abrirPista() {
     if (E.pistasVistas === 1) { E.resaltar = true; aplicarResaltado(); }
     const lbl = $('#btn-pista span', app);
     if (lbl) lbl.textContent = `Pista (${pistasQuedan()})`;
+    const n = $('#btn-pista .pista-n', app);   // numerito que se ve en celular y tablet angosta
+    if (n) n.textContent = pistasQuedan();
   }
   const zona = INDICADORES.find((i) => i.id === c.clave).nombre;
   const quedan = pistasQuedan();
@@ -313,7 +329,7 @@ window.addEventListener('keydown', (e) => {
     e.preventDefault();
     if (!capa.hidden) { cerrarCapa(); return; }
     if (E.pantalla === 'intro') { escaner(); return; }
-    if (['menu', 'resultado', 'bloqueo'].includes(E.pantalla)) return;
+    if (['menu', 'resultado'].includes(E.pantalla)) return;
     abrirPausa();
     return;
   }
@@ -383,7 +399,8 @@ export function menu() {
         <li><b>Reparación:</b> lleva al carro las 2 acciones correctas, ordénalas como en un taller y supera el mini reto (25–30 s, con un reintento).</li>
         <li>Cada mini juego empieza con sus <b>instrucciones</b>: el tiempo no corre mientras lees, solo desde tu <b>primer toque</b>.</li>
         <li>Tienes <b>3 vidas</b>. Solo ganas los puntos de un paso si aciertas <b>a la primera</b>. Máximo <b>${PUNTOS.maxPistas} pistas</b> de ${PUNTOS.pista} puntos.</li>
-        <li>Teclas: <kbd>Enter</kbd> avanzar · <kbd>1</kbd>–<kbd>6</kbd> elegir · <kbd>Esc</kbd> pausa o cerrar ventana.</li>
+        <li class="solo-teclado">Teclas: <kbd>Enter</kbd> avanzar · <kbd>1</kbd>–<kbd>6</kbd> elegir · <kbd>Esc</kbd> pausa o cerrar ventana.</li>
+        <li class="solo-tactil">Con el dedo: arrastra las piezas, o <b>toca la pieza y después el destino</b>. El botón <b>⏸</b> de arriba pausa el juego.</li>
       </ol>
     </div>
     <div class="menu-der entra" style="--i:2" aria-hidden="true">
@@ -500,6 +517,7 @@ function escaner() {
     const r = $('#resultado', app);
     r.hidden = false;
     r.classList.add('entra');
+    if (esAngosto()) r.scrollIntoView({ block: 'nearest', behavior: 'smooth' });   // en celular queda abajo
     E.codigoVisible = true;
     sonar.escaneo();
     $('#seguir', app).addEventListener('click', () => { sonar.clic(); elegirModulo(); });
@@ -532,7 +550,7 @@ function elegirModulo() {
     <div class="mod-juego entra" style="--i:3">
       <div class="mod-origen">
         <button class="carta-codigo" id="carta" type="button" aria-label="Tarjeta del código ${c.codigo}">
-          <small>Código</small><b>${c.codigo}</b><span>${c.significado}</span><em>Arrástrala al carro ➜</em>
+          <small>Código</small><b>${c.codigo}</b><span>${c.significado}</span><em>${T('Arrástrala al carro ➜', 'Arrástrala o tócala ➜')}</em>
         </button>
       </div>
       <div class="mod-carro"><div class="mod-lienzo">
@@ -554,7 +572,7 @@ function elegirModulo() {
       titulo: 'Paso 2 · ¿TCM o ECM?',
       hacer: [
         'Arrastra la <b>tarjeta del código</b> hasta la zona del carro que guarda esa falla: <b>caja (TCM)</b> o <b>motor (ECM)</b>.',
-        'Sin arrastrar: haz clic en una zona del carro, o usa las teclas <kbd>1</kbd> (TCM) y <kbd>2</kbd> (ECM).',
+        T('Sin arrastrar: haz clic en una zona del carro, o usa las teclas <kbd>1</kbd> (TCM) y <kbd>2</kbd> (ECM).', 'Sin arrastrar: <b>toca la tarjeta</b> y después <b>toca la zona</b> del carro.'),
         'Si dudas, toca la tarjeta del código de arriba para ver su significado.',
       ],
       no: ['No sueltes la tarjeta al azar: si eliges el módulo equivocado pierdes <b>1 vida</b>.'],
@@ -601,7 +619,16 @@ function elegirModulo() {
     zonas.forEach((z) => z.classList.toggle('esperando', si));
     sonar.clic();
   });
-  zonas.forEach((z) => z.addEventListener('click', () => elegir(z.dataset.m)));
+  avisoGirar($('.mod-carro', app));
+  zonas.forEach((z) => z.addEventListener('click', () => {
+    // con el dedo hay que tocar primero la tarjeta (así un toque sin querer no cuesta una vida)
+    if (esToque() && !carta.classList.contains('elegida') && !hecho) {
+      carta.classList.remove('rechazo'); void carta.offsetWidth; carta.classList.add('rechazo');
+      avisar('info', 'Primero <b>toca la tarjeta del código</b> y después la zona del carro.');
+      return;
+    }
+    elegir(z.dataset.m);
+  }));
 }
 
 // ============================================================
@@ -692,7 +719,7 @@ function revision() {
         '<b>Mantén presionada</b> la sonda de cada medición unos <b>1,5 s</b>, hasta que la aguja se quede quieta.',
         '<b>Batería:</b> cambia entre los modos (en reposo, motor encendido…) y mide en cada uno.',
         '<b>Fusibles:</b> mide la continuidad de los 3. <b>Aceite:</b> temperatura y nivel. <b>Cableado:</b> ohmios de la red CAN.',
-        'Teclado: <kbd>1</kbd>–<kbd>4</kbd> elige la medición; mantén <kbd>Enter</kbd> o <kbd>Espacio</kbd> para medir.',
+        T('Teclado: <kbd>1</kbd>–<kbd>4</kbd> elige la medición; mantén <kbd>Enter</kbd> o <kbd>Espacio</kbd> para medir.', 'Con el dedo: déjalo <b>quieto encima</b> de la sonda. Si lo levantas o lo sacas del botón, la lectura sale inestable.'),
       ],
       no: [
         'No sueltes la sonda antes de tiempo: la lectura sale <b>inestable</b> y hay que repetirla.',
@@ -852,7 +879,7 @@ function diagnostico() {
       </div>
       <div class="tablero entra" style="--i:4" id="tablero">
         <p class="tablero-titulo">Tablero de diagnóstico</p>
-        <div class="tablero-hueco" id="tablero-hueco"><span>Suelta aquí la causa</span></div>
+        <div class="tablero-hueco" id="tablero-hueco"><span>${T('Suelta aquí la causa', 'Suelta aquí la causa (o tócala y luego toca aquí)')}</span></div>
         <p class="tablero-intentos" id="intentos">Intentos: 2</p>
       </div>
     </div>
@@ -864,7 +891,7 @@ function diagnostico() {
       hacer: [
         'Compara cada causa con <b>tus lecturas</b> (la lista de arriba).',
         'Arrastra la causa que explica el código hasta el <b>tablero de diagnóstico</b>.',
-        'Sin arrastrar: haz clic en la causa, o usa las teclas <kbd>1</kbd>–<kbd>4</kbd>.',
+        T('Sin arrastrar: haz clic en la causa, o usa las teclas <kbd>1</kbd>–<kbd>4</kbd>.', 'Sin arrastrar: <b>toca la causa</b> y después <b>toca el tablero</b> para confirmar.'),
       ],
       no: ['Cada causa equivocada cuesta <b>1 vida</b>. Tienes <b>2 intentos</b>; los puntos solo se ganan a la primera.'],
       tiempo: TIEMPO_BONUS,
@@ -874,8 +901,19 @@ function diagnostico() {
 
   const botones = $$('.causa', app);
   const tablero = $('#tablero', app), hueco = $('#tablero-hueco', app);
+  let elegida = null;          // con el dedo: causa tocada que espera el toque en el tablero
+  const textoHueco = hueco.innerHTML;
+  // elegir (o soltar) una causa con el dedo; el tablero se ilumina para confirmar
+  function elegirCausa(i) {
+    elegida = elegida === i ? null : i;
+    botones.forEach((x, k) => x.classList.toggle('elegida', k === elegida));
+    tablero.classList.toggle('esperando', elegida !== null);
+    hueco.innerHTML = elegida !== null ? '<span>Toca aquí para confirmar esta causa</span>' : textoHueco;
+    if (elegida !== null) sonar.clic();
+  }
   const revelar = () => {
     hecho = true;
+    if (elegida !== null) elegirCausa(elegida);   // quita la selección
     botones.forEach((x) => { x.disabled = true; });
     botones[opciones.indexOf(correcta)].classList.add('bien');
   };
@@ -895,6 +933,7 @@ function diagnostico() {
       return true;
     }
     fallos++;
+    if (elegida !== null) elegirCausa(elegida);   // quita la selección
     b.disabled = true;
     b.classList.add('mal');
     tablero.classList.remove('rechazo'); void tablero.offsetWidth; tablero.classList.add('rechazo');
@@ -911,13 +950,16 @@ function diagnostico() {
     return false;
   }
   botones.forEach((b, i) => {
-    b.addEventListener('click', () => probar(i));
+    // con el ratón (o las teclas) el clic prueba la causa enseguida; con el dedo primero se elige
+    b.addEventListener('click', () => { if (hecho) return; if (esToque()) { primerToque(); elegirCausa(i); } else probar(i); });
     const a = arrastrable(b, {
       destinos: () => [tablero],
       alTocar: primerToque,
       alSoltar: () => { const ok = probar(i); if (ok) a.reiniciar(); return ok; },
     });
   });
+  // tocar el tablero confirma la causa elegida con el dedo
+  tablero.addEventListener('click', () => { if (elegida !== null && !hecho) probar(elegida); });
 }
 
 // ============================================================
@@ -946,6 +988,8 @@ function acciones() {
         <div class="ct-carro">${carroContorno()}</div>
         <p class="ct-titulo">Orden de trabajo · suelta aquí</p>
         <ol class="ct-huecos" id="huecos"><li class="ct-hueco">Acción 1</li><li class="ct-hueco">Acción 2</li></ol>
+        <!-- en celular el botón Confirmar también va aquí abajo, al alcance del pulgar (en computador no se ve) -->
+        <button class="btn ct-confirmar" type="button" id="confirmar-cel" data-principal disabled>Confirmar acciones</button>
       </div>
     </div>
     <div class="paso-pie">
@@ -959,8 +1003,8 @@ function acciones() {
       titulo: 'Paso 5 · Caja de herramientas',
       hacer: [
         'Arrastra desde la caja de herramientas hasta el <b>carro</b> las <b>2 acciones</b> que reparan la falla.',
-        'Sin arrastrar: haz clic en la acción o usa las teclas <kbd>1</kbd>–<kbd>5</kbd>. Para sacarla del carro, tócala otra vez.',
-        'Cuando tengas 2 en el carro, pulsa <b>Confirmar</b> (<kbd>Enter</kbd>).',
+        T('Sin arrastrar: haz clic en la acción o usa las teclas <kbd>1</kbd>–<kbd>5</kbd>. Para sacarla del carro, tócala otra vez.', 'Sin arrastrar: <b>toca la acción</b> para ponerla en el carro. Para sacarla, tócala otra vez.'),
+        T('Cuando tengas 2 en el carro, pulsa <b>Confirmar</b> (<kbd>Enter</kbd>).', 'Cuando tengas 2 en el carro, toca <b>Confirmar</b>.'),
       ],
       no: [
         'No cambies piezas sin comprobar: un buen técnico mide antes de reemplazar.',
@@ -972,6 +1016,8 @@ function acciones() {
 
   const botones = $$('.herramienta', app), confirmar = $('#confirmar', app), contador = $('#contador', app);
   const carro = $('#carro-trabajo', app), huecos = $$('.ct-hueco', app);
+  const confirmarCel = $('#confirmar-cel', app);
+  confirmarCel.addEventListener('click', () => confirmar.click());
   const actualizar = () => {
     botones.forEach((b, i) => { b.classList.toggle('en-carro', sel.includes(i)); b.setAttribute('aria-pressed', String(sel.includes(i))); });
     huecos.forEach((h, k) => {
@@ -981,6 +1027,7 @@ function acciones() {
     });
     contador.textContent = `En el carro: ${sel.length} / 2`;
     confirmar.disabled = sel.length !== 2 || hecho;
+    confirmarCel.disabled = confirmar.disabled;
   };
   // poner o quitar una acción del carro
   function alternar(i, soloPoner = false) {
@@ -1008,6 +1055,7 @@ function acciones() {
     hecho = true;
     botones.forEach((x, i) => { x.disabled = true; if (opciones[i].orden) x.classList.add('bien'); });
     confirmar.disabled = true;
+    confirmarCel.disabled = true;
   };
   confirmar.addEventListener('click', () => {
     if (sel.length !== 2 || hecho) return;
@@ -1064,7 +1112,7 @@ function ordenTaller() {
       titulo: 'Paso 5 · Orden de taller',
       hacer: [
         'Arrastra los pasos a la lista numerada, <b>del primero al último</b>.',
-        'Sin arrastrar: haz clic en el paso que sigue, o usa las teclas <kbd>1</kbd>–<kbd>4</kbd>.',
+        T('Sin arrastrar: haz clic en el paso que sigue, o usa las teclas <kbd>1</kbd>–<kbd>4</kbd>.', 'Sin arrastrar: <b>toca el paso</b> y después <b>toca la lista</b>.'),
         'Regla de taller: <b>primero medir y revisar</b>, después <b>reparar</b>, y al final <b>borrar códigos y probar</b>.',
       ],
       no: [`No pongas un paso antes de tiempo: cada paso fuera de orden cuesta <b>${PUNTOS.errorOrden} puntos</b> (no vidas).`],
@@ -1107,13 +1155,31 @@ function ordenTaller() {
     avisar('mal', `<b>Fuera de orden.</b> ${porQueNo(f.i)} <span class="menos-vida">−${PUNTOS.errorOrden} puntos</span>`);
     return false;
   }
-  $$('.ficha', app).forEach((b) => {
-    b.addEventListener('click', () => probar(b));
+  // con el dedo: primero se toca el paso (queda elegido) y después la lista
+  let elegida = null;
+  const fichasBtn = $$('.ficha', app);
+  function elegirFicha(b) {
+    elegida = elegida === b ? null : b;
+    fichasBtn.forEach((x) => x.classList.toggle('elegida', x === elegida));
+    lista.classList.toggle('esperando', elegida !== null);
+    if (elegida) sonar.clic();
+  }
+  fichasBtn.forEach((b) => {
+    b.addEventListener('click', () => {
+      if (b.disabled) return;
+      if (esToque()) { primerToque(); elegirFicha(b); } else probar(b);
+    });
     const a = arrastrable(b, {
       destinos: () => [lista],
       alTocar: primerToque,
-      alSoltar: () => { const ok = probar(b); if (ok) a.reiniciar(); return ok; },
+      alSoltar: () => { if (elegida) elegirFicha(elegida); const ok = probar(b); if (ok) a.reiniciar(); return ok; },
     });
+  });
+  lista.addEventListener('click', () => {
+    if (!elegida) return;
+    const b = elegida;
+    elegirFicha(b);     // quita la selección
+    probar(b);
   });
 }
 
@@ -1124,17 +1190,17 @@ function ordenTaller() {
 const INSTR_RETO = {
   llenar: {
     hacer: [
-      '<b>Mantén presionado</b> el botón (o la tecla <kbd>Enter</kbd>) para llenar.',
+      T('<b>Mantén presionado</b> el botón (o la tecla <kbd>Enter</kbd>) para llenar.', '<b>Mantén el dedo</b> sobre el botón para llenar. Si el dedo se sale del botón, se suelta.'),
       '<b>Suelta</b> cuando el nivel esté <b>dentro de la zona marcada</b>. La zona cambia de altura.',
       'El aceite sube cada vez más rápido: suelta a tiempo.',
     ],
     no: [`No te pases de la zona: el aceite se derrama (−${PUNTOS.derrame}) y vuelve a empezar en otra altura.`],
-    empezar: 'Mantén el botón para empezar',
+    empezar: T('Mantén el botón para empezar', 'Mantén el dedo en el botón para empezar'),
   },
   orden: {
     hacer: [
       'Toca o arrastra a la lista los <b>4 pasos correctos</b>, en orden.',
-      'Teclado: <kbd>1</kbd>–<kbd>6</kbd>.',
+      T('Teclado: <kbd>1</kbd>–<kbd>6</kbd>.', 'Con el dedo, un toque en el paso lo pone en la lista (¡ojo: cuenta enseguida!).'),
     ],
     no: [
       `Hay <b>2 pasos TRAMPA</b> que no se deben hacer: cada uno cuesta ${PUNTOS.trampa} puntos.`,
@@ -1145,7 +1211,7 @@ const INSTR_RETO = {
   arrastrar: {
     hacer: [
       'Lee la <b>ficha</b> de arriba: ahí está la pieza y el lugar correctos.',
-      'Arrastra la pieza hasta su lugar. Sin arrastrar: clic en la pieza y después en el lugar.',
+      T('Arrastra la pieza hasta su lugar. Sin arrastrar: clic en la pieza y después en el lugar.', 'Arrastra la pieza con el dedo hasta su lugar. Sin arrastrar: toca la pieza y después el lugar.'),
       'Los lugares se mueven un poco: apunta bien.',
     ],
     no: [`Una pieza o un lugar equivocados cuestan ${PUNTOS.piezaMal} puntos.`],
@@ -1230,6 +1296,7 @@ function miniReto(intento) {
     if (restante <= 0) fin(false);
   });
   iniciarReto($('#zona', app), r, { listo: () => fin(true), penalizar, empezar: primerToque });
+  avisoGirar($('#zona', app));
 }
 
 // ============================================================
@@ -1299,7 +1366,21 @@ function resultado(gano) {
   $('#al-menu', app).addEventListener('click', () => { sonar.clic(); menu(); });
 }
 
-// pantalla de "solo computador" (la usa main.js)
-export function marcarBloqueo(si) {
-  if (si) { E.pantalla = 'bloqueo'; limpiar(); cerrarCapa(); }
+// ============================================================
+//  Aviso "Gira el celular": solo en celular VERTICAL y solo si el mini juego no cabe en la pantalla.
+//  Es discreto, se cierra con ✕ (y ya no vuelve a salir en esta visita) y se puede jugar igual.
+//  En horizontal el CSS lo esconde solo.
+// ============================================================
+let giroCerrado = false;
+function avisoGirar(zona) {
+  if (giroCerrado || !zona) return;
+  if (!window.matchMedia('(max-width: 639.98px) and (orientation: portrait)').matches) return;
+  // ¿el mini juego se sale por debajo de la pantalla? (se mide con la página arriba del todo)
+  if (zona.getBoundingClientRect().bottom <= window.innerHeight) return;
+  const d = document.createElement('div');
+  d.className = 'aviso-girar';
+  d.setAttribute('role', 'status');
+  d.innerHTML = '<span class="ag-icono" aria-hidden="true">⟳</span><span>Gira el celular para jugar más cómodo</span><button type="button" aria-label="Cerrar aviso">✕</button>';
+  app.appendChild(d);   // vive dentro de #app: al cambiar de pantalla se borra solo
+  $('button', d).addEventListener('click', () => { giroCerrado = true; d.remove(); });
 }

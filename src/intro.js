@@ -72,9 +72,13 @@ function postes() {
 
 export function introHTML() {
   const c = ciudad();
+  // pantalla vertical (celular parado): con "slice" solo se vería un pedacito del centro y el carro
+  // quedaría cortado. Con "meet" se ve la escena completa (franja en el centro).
+  // En computador y en horizontal sigue igual que antes ("slice" = llena toda la pantalla).
+  const vertical = window.innerHeight > window.innerWidth * 1.1;
   return `
   <div class="intro" role="img" aria-label="Un carro se vara de noche en la ciudad, se enciende la luz del motor y una grúa lo lleva al taller">
-    <svg class="intro-svg" viewBox="0 0 1200 600" preserveAspectRatio="xMidYMid slice">
+    <svg class="intro-svg" viewBox="0 0 1200 600" preserveAspectRatio="${vertical ? 'xMidYMid meet' : 'xMidYMid slice'}">
       <defs>
         <linearGradient id="cielo" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stop-color="#03040a"/><stop offset=".65" stop-color="#0b0b18"/><stop offset="1" stop-color="#2a0b14"/>

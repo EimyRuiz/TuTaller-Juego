@@ -1,6 +1,8 @@
 /* ============================================================
    style.css → estilos del juego
-   Medidas flexibles (clamp, %, vh/dvh, flex y grid) para que después sea fácil adaptarlo a celular.
+   Medidas flexibles (clamp, %, vh/dvh, flex y grid). Al final del archivo están las distribuciones
+   de TABLET (640–1099 px), CELULAR (menos de 640 px) y celular HORIZONTAL (poca altura).
+   El computador (más de 1100 px, con ratón) usa las reglas de siempre, sin cambios.
    Sin backdrop-filter, sin :has(), sin cqw ni container-type (problemas en Safari de iPhone).
    Regla: toda animación de entrada usa "backwards", así el estado final (visible) es el normal del CSS
    aunque la animación no corra.
@@ -629,17 +631,7 @@ kbd {
 .lista-pistas li.nueva { color: #fff; }
 .lista-pistas li:not(.nueva) { color: var(--tenue); }
 
-/* ---------- 11. Aviso "solo computador" ---------- */
-#bloqueo {
-  position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: max(20px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom));
-  background: radial-gradient(80% 60% at 50% 30%, rgba(211,31,42,.25), transparent 70%), var(--fondo);
-}
-.bloq-caja { max-width: 460px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 14px; }
-.bloq-icono { color: var(--azul); }
-.bloq-icono svg { width: 84px; height: 84px; filter: drop-shadow(0 0 12px rgba(53,180,255,.7)); }
-.bloq-caja h1 { font-family: var(--serif); font-weight: 500; font-size: clamp(28px, 7vw, 40px); line-height: 1.1; }
-.bloq-caja p { color: #cfd6e0; line-height: 1.55; }
-.bloq-nota { font-size: 13px; color: var(--tenue) !important; }
+/* ---------- 11. (Antes: aviso "solo computador". Se quitó: ahora el juego se abre en celular y tablet) ---------- */
 
 /* ---------- 12. Contador de FPS (?fps) ---------- */
 .fps { position: fixed; right: 8px; bottom: 8px; z-index: 200; padding: 4px 8px; border-radius: 6px; background: rgba(0,0,0,.78); color: #7cff8a; font: 12px/1.2 var(--mono); pointer-events: none; }
@@ -941,4 +933,361 @@ body.pausado #app *, body.pausado #app *::before, body.pausado #app *::after { a
 /* más angostas: el botón Instrucciones queda solo con el ícono "i" */
 @media (max-width: 1300px) {
   #btn-instr span:not(.ico-i) { display: none; }
+}
+
+/* ======================================================================
+   v4 · CELULAR Y TABLET
+   Una sola versión responsive. Reglas por ANCHO de pantalla:
+     · computador: más de 1100 px con ratón → las reglas de arriba, SIN cambios
+     · tablet:     de 640 a 1099 px         → dos columnas donde ayuda, botones más grandes
+     · celular:    menos de 640 px          → una columna, código fijo arriba, botones abajo
+     · horizontal con poca altura (celular acostado) → barra de arriba en una sola fila
+   Sin backdrop-filter, :has(), cqw ni container-type (Safari de iPhone falla con eso).
+   env(safe-area-inset-*) = espacio del notch y de la barra de abajo del iPhone (en computador vale 0).
+   ====================================================================== */
+
+/* --- piezas que solo existen en táctil (en computador no se ven) --- */
+.solo-tactil { display: none; }
+body.tactil .solo-tactil { display: revert; }
+body.tactil .solo-teclado { display: none; }
+.btn-pausa, .ct-confirmar, .aviso-girar, .pista-n { display: none; }
+/* numerito de pistas que quedan (cuando no cabe el texto "Pista (2)") */
+.pista-n { place-items: center; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: var(--rojo); color: #fff; font: 700 11px var(--mono); }
+.btn-mini:disabled .pista-n { background: #3a3f48; }
+
+/* pieza elegida con un toque (después se toca el destino) */
+.opcion.elegida, .ficha.elegida { outline: 3px solid var(--ambar); outline-offset: 3px; border-color: var(--ambar); }
+.tablero.esperando, .orden-casillas.esperando { outline: 2px dashed var(--ambar); outline-offset: 6px; border-radius: 14px; cursor: pointer; }
+.tablero.esperando .tablero-hueco { border-color: var(--ambar); color: #fff; }
+.aviso.info .aviso-caja { border-left-color: var(--ambar); }
+
+/* ---------- equipos táctiles SIN ratón (celular, tablet; también una tablet grande acostada) ---------- */
+@media (hover: none) and (pointer: coarse) {
+  /* las teclas no sirven con el dedo */
+  kbd { display: none; }
+  /* sin el destello gris de Android/iPhone al tocar y sin zoom por doble toque en los botones */
+  * { -webkit-tap-highlight-color: transparent; }
+  button, a, .destino-ok { touch-action: manipulation; }
+  /* piezas que se arrastran o se mantienen: el dedo NO desplaza la página ni selecciona texto,
+     y una pulsación larga no abre el menú del navegador */
+  .carta-codigo, .causa, .herramienta, .ficha, .pieza, .sonda, .fus-medir, .btn-mantener {
+    touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+  }
+  .reto-zona, .zona-mod, .tablero, .carro-trabajo, .orden-casillas { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  /* el "hover" se queda pegado después de tocar: se quitan los saltos que dependen del hover */
+  .btn:hover, .opcion:hover:not(:disabled), .ficha:hover:not(:disabled), .tarjeta-modulo:hover:not(:disabled), .btn-saltar:hover { transform: none; filter: none; }
+  .zona-mod:hover:not(:disabled) { transform: translate(-50%, -50%); box-shadow: none; border-color: rgba(255,178,31,.7); }
+  .zona-mod.esperando { transform: translate(-50%, -50%) scale(1.05); border-color: var(--ambar); }
+  /* zonas táctiles de mínimo 44 × 44 px */
+  .btn-mini { min-height: 44px; min-width: 44px; justify-content: center; }
+  .hud-codigo, .med-modo, .zona-mod, .ct-hueco { min-height: 44px; }
+  .btn-pausa { display: inline-flex; }
+}
+
+/* ---------- celular y tablet (menos de 1100 px) ---------- */
+@media (max-width: 1099.98px) {
+  /* nada se sale por los lados (clip no crea barra de desplazamiento y no rompe la barra fija) */
+  #app { overflow-x: clip; padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
+  .hud { padding-top: max(12px, env(safe-area-inset-top)); }
+  .pantalla { padding-bottom: calc(clamp(22px, 4vh, 48px) + env(safe-area-inset-bottom)); }
+  #capa { padding: max(16px, env(safe-area-inset-top)) 14px max(16px, env(safe-area-inset-bottom)); }
+  .btn-pausa { display: inline-flex; }
+  /* arreglo: con poco ancho se escondían todos los <span> de los botones, también el ícono "i" */
+  .btn-mini .ico-i { display: grid; }
+  /* botones y zonas más grandes para el dedo */
+  .btn { min-height: 48px; }
+  .opcion, .ficha { min-height: 52px; }
+  .sonda { min-height: 48px; padding: 12px 20px; font-size: 14px; }
+  .fus-medir { min-width: 70px; min-height: 120px; }
+  .med-modo { padding: 9px 12px; font-size: 13px; }
+  .reto-msg { font-size: 14px; }
+  .capa-caja { max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
+}
+
+/* ---------- TABLET: de 640 a 1099 px ---------- */
+@media (min-width: 640px) and (max-width: 1099.98px) {
+  .hud { gap: 12px; }
+  .paso, .resultado, .menu, .escaner { width: min(1120px, calc(100% - 40px)); }
+  /* dos columnas donde ayuda */
+  .mod-juego { grid-template-columns: minmax(180px, 240px) minmax(0, 1fr); }
+  .mod-info, .instr { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .diag-juego { grid-template-columns: minmax(0, 1.3fr) minmax(220px, 1fr); }
+  .taller-juego { grid-template-columns: minmax(0, 1.2fr) minmax(240px, 1fr); }
+  .tablero, .carro-trabajo { position: sticky; top: 132px; }
+  .reto-orden { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .res-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .lecturas ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .zona-mod { padding: 12px 16px; }
+  .reto-zona { min-height: clamp(280px, 40vh, 430px); }
+}
+/* tablet angosta: el nombre "TU TALLER" no cabe junto a los pasos y los botones */
+@media (min-width: 640px) and (max-width: 900px) {
+  .hud-marca b { display: none; }
+}
+@media (min-width: 640px) and (max-width: 820px) {
+  .btn-mini span:not(.ico-i), .btn-mini small { display: none; }
+  .hud-pasos .actual span { display: none; }
+  .pista-n { display: inline-grid; }
+}
+
+/* ---------- CELULAR: menos de 640 px ---------- */
+@media (max-width: 639.98px) {
+  /* barra de arriba en 2 filas:
+     fila 1 → logo · pasos · vidas · puntos
+     fila 2 → tarjeta del código (compacta) · instrucciones · pista · pausa · sonido */
+  .hud {
+    grid-template-columns: auto minmax(0, 1fr) auto auto auto auto;
+    grid-template-areas: "marca pasos pasos pasos vidas puntos" "codigo codigo instr pista pausa sonido";
+    gap: 6px 6px; padding: max(8px, env(safe-area-inset-top)) 12px 8px;
+  }
+  .hud-der { display: contents; }
+  .hud-marca { grid-area: marca; }
+  .hud-marca b, .hud-marca em { display: none; }
+  .hud-pasos { grid-area: pasos; justify-content: flex-start; gap: 2px; }
+  .hud-pasos li { padding: 3px; }
+  .hud-pasos li span, .hud-pasos .actual span { display: none; }
+  .hud-vidas { grid-area: vidas; gap: 2px; }
+  .corazon svg { width: 18px; height: 18px; }
+  .hud-puntos { grid-area: puntos; min-width: 44px; }
+  .hud-puntos small { font-size: 9px; letter-spacing: .12em; }
+  .hud-puntos b { font-size: 17px; }
+  #btn-instr { grid-area: instr; }
+  #btn-pista { grid-area: pista; }
+  #btn-pausa { grid-area: pausa; }
+  #btn-sonido { grid-area: sonido; }
+  .btn-mini { padding: 6px 8px; }
+  #btn-pista span, .btn-mini small { display: none; }
+  .pista-n { display: inline-grid; }   /* se sigue viendo cuántas pistas quedan */
+  .hud-codigo { grid-area: codigo; justify-self: stretch; max-width: none; padding: 6px 10px; font-size: 13px; gap: 6px; }
+
+  /* contenido: una sola columna con margen de 12 px */
+  .pantalla { padding-top: 12px; padding-bottom: calc(18px + env(safe-area-inset-bottom)); justify-content: flex-start; }
+  .paso, .resultado, .menu, .escaner { width: calc(100% - 24px); }
+  .paso { gap: 14px; }
+  .kicker { font-size: 11px; letter-spacing: .2em; margin-bottom: 6px; }
+  .titulo-paso { font-size: clamp(22px, 6.6vw, 30px); }
+  .paso-sub { font-size: 14px; }
+  .inicio-aviso { font-size: 12.5px; padding: 6px 12px; }
+  .btn { padding: 14px 20px; font-size: 14px; letter-spacing: .1em; }
+  .btn-grande { padding: 16px 24px; font-size: 16px; }
+  .lecturas { padding: 8px 12px; }
+  .lecturas li { font-size: 13.5px; }
+  .opcion { font-size: 15px; padding: 12px 14px; gap: 10px; }
+
+  /* mensaje de acierto / error: el botón para seguir queda abajo, al alcance del pulgar */
+  .aviso-caja { padding: 12px 14px; font-size: 14.5px; gap: 10px; }
+  .aviso-texto { flex-basis: 100%; }
+  .aviso.con-boton { position: sticky; bottom: calc(6px + env(safe-area-inset-bottom)); z-index: 6; }
+  .aviso.con-boton .aviso-caja { max-height: 55vh; max-height: 55dvh; overflow-y: auto; box-shadow: 0 -10px 30px rgba(0,0,0,.7); }
+  .aviso .btn { width: 100%; }
+
+  /* ventanas (pista, pausa, instrucciones): ocupan casi todo el ancho y el botón es de ancho completo */
+  #capa { padding-left: 10px; padding-right: 10px; }
+  .capa-caja { width: 100%; padding: 18px 16px; border-radius: 18px; gap: 12px; }
+  .capa-caja h2 { font-size: 24px; }
+  .capa-botones .btn { flex: 1 1 100%; }
+  .btn-entendido { min-width: 0; }
+  .instr ul { font-size: 14.5px; }
+
+  /* menú */
+  .menu { gap: 14px; padding-top: 12px; }
+  .menu-der { max-width: 280px; }
+  .holo-chips span { padding: 6px 12px; font-size: 13px; }
+  .menu-titulo { font-size: clamp(40px, 12vw, 56px); margin-bottom: 12px; }
+  .menu-sub { font-size: 15px; margin-bottom: 18px; }
+  .menu-acciones .btn { flex: 1 1 auto; }
+  .menu-acciones #jugar { flex-basis: 100%; }
+  .menu-record > div { flex: 1 1 0; min-width: 0; padding: 10px 14px; }
+  .menu-como { padding: 14px 14px 14px 32px; font-size: 14px; }
+  .menu-pie { flex-direction: column; gap: 8px; padding-bottom: env(safe-area-inset-bottom); }
+  .menu-pie a { padding: 10px 0; }   /* enlace más fácil de tocar */
+
+  /* intro */
+  .i-tablero { top: calc(6vh + 10px + env(safe-area-inset-top)); width: 150px; padding: 10px 12px 8px; }
+  .i-leyendas { left: 16px; width: calc(100% - 32px); bottom: calc(6vh + 96px + env(safe-area-inset-bottom)); }
+  .i-ley { font-size: clamp(20px, 6.2vw, 26px); }
+  .btn-saltar { bottom: calc(6vh + 16px + env(safe-area-inset-bottom)); padding: 14px 24px; font-size: 16px; }
+
+  /* escáner */
+  .escaner { gap: 14px; }
+  .esc-equipo { padding: 10px; border-radius: 20px; }
+  .esc-mango { display: none; }
+  .esc-log { min-height: 0; font-size: 12.5px; padding: 10px 12px; }
+  .esc-lado { gap: 10px; }
+  .esc-codigo { font-size: clamp(40px, 13vw, 56px); }
+  .esc-resultado .btn { width: 100%; }
+
+  /* paso 2 · módulo: tarjeta compacta arriba y el carro con sus dos zonas debajo */
+  .mod-juego { gap: 10px; }
+  .carta-codigo { padding: 12px 14px; gap: 4px; }
+  .carta-codigo span { font-size: 13px; }
+  .mod-carro { padding: 16px 6px 10px 0; }
+  .zona-mod { padding: 6px 8px; column-gap: 6px; border-radius: 12px; }
+  .zm-icono svg { width: 22px; height: 22px; }
+  .zona-mod b { font-size: 16px; }
+  .zona-mod em { font-size: 10px; letter-spacing: .12em; }
+  .mod-info { font-size: 13.5px; }
+
+  /* paso 3 · revisión: las 4 mediciones una debajo de otra; "Ir al diagnóstico" fijo abajo */
+  .mediciones { grid-template-columns: minmax(0, 1fr); }
+  .med-tarjeta { padding: 12px; }
+  .reloj { max-width: 200px; }
+  .sonda { width: 100%; justify-content: center; }
+  .fus-fila { gap: 6px; width: 100%; }
+  .fus-medir { flex: 1 1 0; min-width: 0; }
+  .fus-medir small { font-size: 11px; }
+  .med-estado, .med-detalle { font-size: 13.5px; }
+  .paso-rev .paso-pie {
+    position: sticky; bottom: 0; z-index: 4; flex-wrap: wrap; gap: 8px;
+    margin: 0 -12px; padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+    background: linear-gradient(180deg, rgba(5,5,6,0), rgba(5,5,6,.92) 30%);
+  }
+  .paso-rev .paso-pie .btn { flex: 1 1 100%; }
+
+  /* paso 4 · diagnóstico: el tablero queda fijo abajo mientras se arrastra la causa */
+  .diag-juego { gap: 12px; }
+  .causas { gap: 8px; }
+  .tablero {
+    position: sticky; top: auto; bottom: calc(6px + env(safe-area-inset-bottom)); z-index: 4;
+    padding: 10px 12px; gap: 6px; box-shadow: 0 -10px 30px rgba(0,0,0,.7);
+  }
+  .tablero-hueco { min-height: 60px; font-size: 13px; padding: 8px; }
+  .tablero.lleno .tablero-hueco { font-size: 14px; }
+
+  /* paso 5A · caja de herramientas: el carro (orden de trabajo) fijo abajo con su botón Confirmar */
+  .taller-juego { gap: 12px; }
+  .caja-herr { padding: 10px; }
+  .herramienta { font-size: 14px; padding: 10px 12px; }
+  .carro-trabajo {
+    position: sticky; top: auto; bottom: calc(6px + env(safe-area-inset-bottom)); z-index: 4;
+    padding: 10px; gap: 8px; background: rgba(5,10,18,.96); box-shadow: 0 -10px 30px rgba(0,0,0,.7);
+  }
+  .ct-carro { display: none; }
+  .ct-huecos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .ct-hueco { min-height: 48px; padding: 6px 8px; font-size: 12.5px; }
+  .ct-confirmar { display: inline-flex; width: 100%; }
+  #confirmar { display: none; }    /* el de abajo (dentro del carro) lo reemplaza */
+
+  /* paso 5B y mini reto de orden: casillas y pasos más compactos */
+  .reto-orden { gap: 12px; }
+  .secuencia { padding: 12px; }
+  .casilla { min-height: 44px; padding: 8px 10px; font-size: 13.5px; gap: 8px; }
+  .casilla b { width: 26px; height: 26px; }
+  .orden-fichas { gap: 8px; }
+  .ficha { min-height: 48px; padding: 10px 12px; font-size: 14px; }
+
+  /* mini retos */
+  .reto-cab { gap: 10px; }
+  .reto-reloj { width: 60px; height: 60px; }
+  .reto-reloj b { font-size: 18px; }
+  .reto-zona { min-height: 0; padding: 12px; border-radius: 18px; }
+  .reto-llenar { gap: 16px; }
+  .tanque { width: 72px; height: clamp(180px, 34vh, 250px); }
+  .llenar-lado { flex: 1 1 0; min-width: 0; }
+  .llenar-pct { font-size: 40px; }
+  .btn-mantener { white-space: normal; padding: 18px 16px; font-size: 15px; letter-spacing: .08em; width: 100%; min-height: 64px; }
+  .reto-arrastrar { min-height: 0; gap: 14px; }
+  .ficha-pista { font-size: 13px; padding: 8px 12px; }
+  .piezas { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 14px 22px; }
+  .modulo-caja { min-width: 0; width: 100%; padding: 12px; }
+  .sockets { gap: 8px; }
+  .socket { min-width: 56px; min-height: 64px; }
+  .caja-fus { padding: 12px 10px 10px; }
+  .fus-filas { gap: 8px; }
+  .fus-slot span { width: 48px; height: 72px; }
+
+  /* resultado */
+  .res-tarjeta { padding: 14px; }
+  .res-num { font-size: 40px; }
+  .res-acciones .btn { flex: 1 1 100%; }
+
+  /* aviso "Gira el celular" (solo vertical; se puede cerrar) */
+  .aviso-girar {
+    display: flex; align-items: center; gap: 10px; position: fixed; z-index: 30;
+    left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom));
+    padding: 6px 6px 6px 14px; border-radius: 14px; font-size: 13px; color: #f6ead0;
+    border: 1px solid rgba(255,211,106,.55); background: rgba(20,16,6,.95); box-shadow: 0 10px 30px rgba(0,0,0,.6);
+  }
+  .aviso-girar span:nth-child(2) { flex: 1; }
+  .ag-icono { font-size: 20px; color: var(--oro); }
+  .aviso-girar button { flex: none; width: 44px; height: 44px; border: 0; border-radius: 10px; background: rgba(255,255,255,.06); cursor: pointer; font-size: 16px; }
+}
+@media (max-width: 639.98px) and (orientation: landscape) { .aviso-girar { display: none; } }
+
+/* ---------- HORIZONTAL con poca altura (celular acostado) ---------- */
+@media (orientation: landscape) and (max-height: 500px) {
+  .aviso-girar { display: none; }
+  /* barra de arriba en UNA sola fila: logo · pasos · código · vidas, puntos y botones */
+  .hud {
+    grid-template-columns: auto auto minmax(0, 1fr) auto; grid-template-areas: "marca pasos codigo der";
+    gap: 10px; padding: max(6px, env(safe-area-inset-top)) 14px 6px;
+  }
+  .hud-marca { grid-area: marca; }
+  .hud-marca b, .hud-marca em { display: none; }
+  .hud-pasos { grid-area: pasos; gap: 2px; }
+  .hud-pasos li { padding: 3px; }
+  .hud-pasos li span, .hud-pasos .actual span { display: none; }
+  .hud-der { grid-area: der; gap: 6px; display: flex; }   /* (en celular vertical era "contents") */
+  .corazon svg { width: 18px; height: 18px; }
+  .hud-puntos { min-width: 44px; }
+  .hud-puntos b { font-size: 17px; }
+  .btn-mini { padding: 6px 8px; }
+  .btn-mini span:not(.ico-i), .btn-mini small { display: none; }
+  .pista-n { display: inline-grid; }
+  .hud-codigo { grid-area: codigo; justify-self: stretch; max-width: none; padding: 6px 10px; font-size: 13px; }
+  .hud-codigo small { display: none; }
+
+  .pantalla { padding-top: 10px; padding-bottom: calc(12px + env(safe-area-inset-bottom)); justify-content: flex-start; }
+  .paso, .resultado, .menu, .escaner { width: calc(100% - 28px); }
+  .paso { gap: 10px; }
+  .kicker { margin-bottom: 4px; font-size: 11px; }
+  .titulo-paso { font-size: clamp(20px, 3.4vw, 28px); }
+  .paso-sub { font-size: 13.5px; }
+  .tablero, .carro-trabajo { top: 64px; }
+
+  /* menú y escáner vuelven a dos columnas (hay ancho, falta alto) */
+  .menu, .escaner { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; }
+  .menu { padding-top: 10px; }
+  .menu-der { order: 0; max-width: 340px; }
+  .menu-titulo { font-size: clamp(32px, 7vw, 54px); margin-bottom: 10px; }
+  .menu-sub { font-size: 14px; margin-bottom: 14px; }
+  .menu-acciones { margin-bottom: 14px; }
+  .esc-mango { display: none; }
+  .esc-log { min-height: 0; font-size: 12px; padding: 8px 12px; }
+  .esc-codigo { font-size: clamp(36px, 7vw, 56px); }
+
+  /* intro */
+  .i-tablero { width: 160px; padding: 8px 10px 6px; }
+  .i-leyendas { bottom: calc(6vh + 70px); }
+  .i-ley { font-size: clamp(18px, 3.4vw, 28px); }
+  .btn-saltar { padding: 12px 22px; font-size: 15px; right: max(16px, env(safe-area-inset-right)); }
+
+  /* pasos con dos columnas aunque el ancho sea de "tablet" */
+  .mod-juego { grid-template-columns: minmax(170px, 220px) minmax(0, 1fr); gap: 16px; }
+  .mod-carro { padding: 14px 30px 10px 6px; }
+  .carta-codigo { padding: 12px 14px; }
+  .reloj { max-width: 150px; }
+  .aceite-medidas .reloj { max-width: 130px; }
+  .reto-orden { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  .casilla { min-height: 40px; padding: 6px 10px; font-size: 13px; }
+  .ficha { min-height: 44px; padding: 8px 12px; font-size: 13.5px; }
+  .orden-fichas, .orden-casillas { gap: 6px; }
+  .reto-zona { min-height: 0; padding: 10px 14px; }
+  .reto-reloj { width: 56px; height: 56px; }
+  .tanque { height: clamp(150px, 52vh, 220px); }
+  .reto-arrastrar { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); min-height: 0; gap: 10px 20px; }
+  .piezas { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 12px 18px; }
+  .capa-caja { padding: 16px 18px; }
+  .instr { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* ---------- modo ligero (celular/tablet): menos animaciones de adorno ---------- */
+.lite .entra { animation-duration: .35s; animation-delay: calc(var(--i, 0) * 50ms); }
+.lite .holo-carro, .lite .capa-caja, .lite .chip-falla, .lite .esc-modulos .mudo { animation: none; }
+.lite .tarjeta-modulo[data-m="TCM"] .tm-icono svg { animation: none; }
+
+/* ---------- quien pide "reducir movimiento" en su equipo ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .esc-barrido, .esc-led, .titila, .parpadea, .burbuja, .chip-falla, .esc-modulos .mudo, .baliza { animation: none; }
+  .btn, .opcion, .ficha { transition: none; }
 }

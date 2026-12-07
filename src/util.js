@@ -45,3 +45,14 @@ export const almacen = {
 
 // Número con separador de miles al estilo colombiano: 1250 → "1.250"
 export const num = (n) => Math.round(n).toLocaleString('es-CO');
+
+// ---------- ¿con qué se tocó la pantalla la última vez? ----------
+// Se guarda el tipo de puntero del último "pointerdown": 'mouse' (ratón), 'touch' (dedo) o 'pen' (lápiz).
+// Sirve para que en celular y tablet un toque elija la pieza (y otro toque la confirme),
+// mientras que con el ratón todo sigue funcionando igual que antes.
+let ultimoPuntero = 'mouse';
+window.addEventListener('pointerdown', (e) => { ultimoPuntero = e.pointerType || 'mouse'; }, true);
+export const esToque = () => ultimoPuntero === 'touch' || ultimoPuntero === 'pen';
+
+// ¿la ventana es de celular o tablet? (menos de 1100 px de ancho)
+export const esAngosto = () => window.matchMedia('(max-width: 1099.98px)').matches;

@@ -3,11 +3,14 @@
 //
 //  Empieza en SILENCIO. El sonido solo se crea cuando el jugador hace clic en el botón de sonido
 //  (los navegadores no dejan sonar nada antes de un clic del usuario).
+//  En celular (sobre todo iPhone) el audio queda "bloqueado" hasta el primer toque: por eso
+//  desbloquearAudio() se llama con el primer toque de la pantalla (lo conecta main.js).
 // ============================================================
 import { almacen } from './util.js';
 
 let ctx = null;                                   // "mezclador" de audio del navegador
 let activo = almacen.leer('sonido', false);       // ¿sonido encendido? (se recuerda entre partidas)
+let desbloqueado = false;                         // ¿ya sonó el "silencio" que desbloquea el audio en iPhone?
 
 export const sonidoActivo = () => activo;
 
@@ -25,8 +28,23 @@ function preparar() {
     if (!AC) return null;
     ctx = new AC();
   }
-  if (ctx.state === 'suspended') ctx.resume();
+  // 'suspended' = aún no hubo toque · 'interrupted' = iPhone lo pausó (llamada, otra app…)
+  if (ctx.state !== 'running') ctx.resume();
   return ctx;
+}
+
+// primer toque de la pantalla: si el sonido está encendido, se "despierta" el audio.
+// Se reproduce un sonido vacío de 1 muestra: así iPhone y Android dejan sonar lo que venga después.
+export function desbloquearAudio() {
+  if (!activo) return;
+  const c = preparar();
+  if (!c || desbloqueado) return;
+  const b = c.createBuffer(1, 1, 22050);
+  const s = c.createBufferSource();
+  s.buffer = b;
+  s.connect(c.destination);
+  s.start(0);
+  desbloqueado = true;
 }
 
 // un tono simple: frecuencia inicial → final, con subida y bajada de volumen suaves

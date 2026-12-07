@@ -7,6 +7,8 @@
 //    alSoltar(destino) → se llama al soltar encima de un destino. Si devuelve true, la pieza se queda
 //                        (quien llama decide qué hacer con ella); si devuelve false, la pieza vuelve a su lugar.
 //  Un clic sin mover sigue funcionando como clic normal (alternativa sin arrastrar).
+//  Funciona igual con el ratón y con el dedo (eventos "pointer"). En el CSS, las piezas llevan
+//  touch-action: none → al arrastrar con el dedo la página NO se desplaza.
 // ============================================================
 import { esperar } from './motor.js';
 
@@ -30,6 +32,7 @@ export function arrastrable(el, { destinos, alTocar, alSoltar }) {
 
   el.addEventListener('pointerdown', (e) => {
     if (el.disabled || e.button > 0) return;
+    if (!e.isPrimary) return;                               // un segundo dedo no mueve la pieza
     if (alTocar) alTocar();
     activo = true; movio = false;
     inicio = { x: e.clientX - pos.dx, y: e.clientY - pos.dy, cx: e.clientX, cy: e.clientY };

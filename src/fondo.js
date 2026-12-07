@@ -2,7 +2,10 @@
 //  fondo.js → fondo animado con canvas: rejilla holográfica azul y chispas que suben
 //
 //  Nitidez: el canvas se dibuja a la resolución real de la pantalla (devicePixelRatio, tope 2).
-//  En modo LITE: resolución 1, menos partículas y sin resplandor (shadowBlur es costoso).
+//  En modo LITE (celular/tablet): resolución con tope 1,5, menos partículas, sin resplandor
+//  (shadowBlur es costoso) y máximo ~30 cuadros por segundo.
+//  Con "reducir movimiento" activado en el equipo, el fondo se dibuja quieto.
+//  Con la pestaña oculta no se dibuja nada (motor.js detiene el ciclo).
 // ============================================================
 import { LITE } from './config.js';
 
@@ -11,14 +14,19 @@ export function crearFondo(canvas) {
   const N = LITE ? 36 : 150;          // cantidad de partículas
   const parts = [];
   let w = 0, h = 0, desplaza = 0;
+  let acumulado = 0;                   // milisegundos desde el último dibujo (para el tope de 30 FPS)
+  let pendiente = true;                // hay que volver a dibujar aunque esté quieto (por ejemplo, al girar la pantalla)
+  const QUIETO = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const CUADRO_MIN = LITE ? 1000 / 30 : 0;   // en LITE se dibuja como mucho 30 veces por segundo
 
   // ajusta el tamaño del canvas a la ventana
   function medir() {
-    const dpr = LITE ? 1 : Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, LITE ? 1.5 : 2);
     w = window.innerWidth; h = window.innerHeight;
     canvas.width = Math.round(w * dpr);
     canvas.height = Math.round(h * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);   // así dibujamos en "pixeles de la página"
+    pendiente = true;
   }
 
   // da valores nuevos a una partícula (al inicio, en cualquier altura; después, desde abajo)
@@ -60,6 +68,15 @@ export function crearFondo(canvas) {
   // se llama en cada cuadro desde motor.js
   return function dibujar(dt, enPausa) {
     if (enPausa) return;                               // en pausa el fondo se queda quieto
+    // reducir movimiento: se dibuja una sola vez (y otra vez si cambia el tamaño)
+    if (QUIETO) { if (!pendiente) return; pendiente = false; dt = 0; }
+    // tope de FPS en LITE: se juntan los milisegundos y solo se dibuja cuando pasaron ~33 ms
+    else if (CUADRO_MIN) {
+      acumulado += dt;
+      if (acumulado < CUADRO_MIN) return;
+      dt = Math.min(acumulado, 100);
+      acumulado = 0;
+    }
     const s = dt / 1000;
     desplaza = (desplaza + s * 0.35) % 1000;
     ctx.clearRect(0, 0, w, h);

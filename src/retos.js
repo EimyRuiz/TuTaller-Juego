@@ -19,6 +19,7 @@ import { cadaCuadro, esperar, alLimpiar, estaPausado } from './motor.js';
 import { arrastrable } from './arrastre.js';
 import { sonar } from './audio.js';
 import { icono } from './graficos.js';
+import { fuera } from './medicion.js';
 
 export function iniciarReto(zona, reto, eventos) {
   zona.classList.remove('reto-ok', 'reto-tiempo');
@@ -61,7 +62,8 @@ function retoLlenar(zona, reto, { listo, penalizar, empezar }) {
         <p class="llenar-pct" id="pct">0%</p>
         <p class="llenar-meta" id="meta"></p>
         <button class="btn btn-grande btn-mantener" id="mantener" type="button">${icono.aceite} MANTÉN Y SUELTA</button>
-        <p class="llenar-nota">También con la tecla <kbd>Enter</kbd>: mantenla y suéltala en la zona.</p>
+        <p class="llenar-nota solo-teclado">También con la tecla <kbd>Enter</kbd>: mantenla y suéltala en la zona.</p>
+        <p class="llenar-nota solo-tactil">Mantén el dedo encima. Si el dedo se sale del botón, se suelta.</p>
       </div>
     </div>`;
   const tanque = $('#tanque', zona), liquido = $('#liquido', zona), pct = $('#pct', zona), boton = $('#mantener', zona);
@@ -96,8 +98,10 @@ function retoLlenar(zona, reto, { listo, penalizar, empezar }) {
       listo();
     }
   };
+  // con el dedo: pointerdown = empieza a llenar · levantar el dedo (o sacarlo del botón) = suelta
   boton.addEventListener('pointerdown', (e) => { e.preventDefault(); subir(); });
   ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => boton.addEventListener(ev, soltar));
+  boton.addEventListener('pointermove', (e) => { if (presionado && fuera(boton, e, 12)) soltar(); });
   // teclado: Enter sostenido (con "captura" para que no active otro botón). Al terminar, Enter queda libre.
   // (si hay una ventana abierta —pausa, pista, instrucciones— Enter es para sus botones, no para llenar)
   const abajo = (e) => { if (e.key === 'Enter' && !terminado && !estaPausado()) { e.preventDefault(); if (!e.repeat) subir(); } };
@@ -296,7 +300,7 @@ function retoArrastrar(zona, reto, { listo, penalizar, empezar }) {
   botones.forEach((b, k) => {
     let arrastrando = false, inicio = null, movio = false;
     b.addEventListener('pointerdown', (e) => {
-      if (terminado) return;
+      if (terminado || !e.isPrimary) return;                // un segundo dedo no mueve la pieza
       empezar();
       arrastrando = true; movio = false;
       inicio = { x: e.clientX - pos[k].dx, y: e.clientY - pos[k].dy, cx: e.clientX, cy: e.clientY };

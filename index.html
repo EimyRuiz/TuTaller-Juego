@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
-<!-- viewport-fit=cover: en iPhone la página usa toda la pantalla (para cuando se adapte a celular) -->
+<!-- viewport-fit=cover: en iPhone la página usa toda la pantalla (el CSS deja libre el notch con env(safe-area-inset-*)) -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Taller de diagnóstico · TCM y ECM</title>
 <meta name="description" content="Juego educativo: diagnostica y repara el TCM (caja automática) y el ECM (motor).">
@@ -15,8 +15,6 @@
   <canvas id="fondo" aria-hidden="true"></canvas>
   <!-- aquí el juego dibuja cada pantalla (menú, intro, escáner, etc.) -->
   <div id="app"></div>
-  <!-- mensaje para celulares y tabletas (esta versión es solo para computador) -->
-  <div id="bloqueo" hidden></div>
   <script type="module" src="/src/main.js"></script>
 </body>
 </html>

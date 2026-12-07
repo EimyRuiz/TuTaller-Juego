@@ -10,6 +10,12 @@ const GIRO = 120;              // la aguja va de -120° (mínimo) a +120° (máx
 const CX = 100, CY = 108, R = 80;
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+// ¿el puntero (dedo o ratón) está fuera del elemento? margen = píxeles de tolerancia alrededor
+export function fuera(el, e, margen = 0) {
+  const r = el.getBoundingClientRect();
+  return e.clientX < r.left - margen || e.clientX > r.right + margen || e.clientY < r.top - margen || e.clientY > r.bottom + margen;
+}
 export const angulo = (v, min, max) => -GIRO + 2 * GIRO * ((clamp(v, min, max) - min) / (max - min));
 const punto = (ang, r) => {
   const a = ((ang - 90) * Math.PI) / 180;
@@ -85,6 +91,9 @@ export function sonda(boton, { ms = 1500, alEmpezar, alProgreso, alListo, alInes
   };
   boton.addEventListener('pointerdown', (e) => { e.preventDefault(); bajar(); });
   ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => boton.addEventListener(ev, subir));
+  // con el dedo el navegador "pega" el toque al botón y a veces no avisa cuando el dedo sale:
+  // por eso revisamos nosotros si el dedo sigue encima del botón (con 12 px de margen)
+  boton.addEventListener('pointermove', (e) => { if (apretado && fuera(boton, e, 12)) subir(); });
   boton.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); if (!e.repeat) bajar(); }
   });
